@@ -6,9 +6,12 @@
 <title>AR Penata Furnitur Mini</title>
 <style>
   body { margin: 0; overflow: hidden; background: #17302b; color: #fff; font-family: system-ui, sans-serif; }
-  #ui { position: fixed; left: 0; bottom: 100px; width: 100%; display: flex; justify-content: center; gap: 8px; }
-  #ui button { padding: 16px 24px; font-size: 18px; border-radius: 12px; border: 2px solid #fff; background: #000a; color: #fff; }
+  #status { position: fixed; top: 40px; left: 16px; padding: 8px 12px; background: #000a; border-radius: 8px; }
+  #ui button { position: fixed; bottom: 100px; width: 120px; height: 56px; font-size: 18px;
+               border-radius: 12px; border: 2px solid #fff; background: #000a; color: #fff; }
   #ui button.aktif { background: #39ff14; color: #000; }
+  #meja { left: calc(50% - 128px); }
+  #kursi { left: calc(50% + 8px); }
 </style>
 <script type="importmap">
 { "imports": {
@@ -19,9 +22,10 @@
 </head>
 <body>
 <div id="overlay">
+  <div id="status">Versi 3 | Objek: 0</div>
   <div id="ui">
-    <button class="aktif" data-jenis="meja">Meja</button>
-    <button data-jenis="kursi">Kursi</button>
+    <button id="meja" class="aktif" data-jenis="meja">Meja</button>
+    <button id="kursi" data-jenis="kursi">Kursi</button>
   </div>
 </div>
 
@@ -29,7 +33,7 @@
 import * as THREE from 'three';
 import { ARButton } from 'three/addons/webxr/ARButton.js';
 
-const ui = document.getElementById('ui');
+const status = document.getElementById('status');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 20);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -85,13 +89,14 @@ function buatFurnitur(jenis) {
 
 // Toggle jenis objek
 let terpilih = 'meja';
-const tombol = ui.querySelectorAll('button');
-tombol.forEach(b => b.addEventListener('click', () => {
-  terpilih = b.dataset.jenis;
-  tombol.forEach(t => t.classList.toggle('aktif', t === b));
-}));
-ui.querySelectorAll('button').forEach(b =>
-  b.addEventListener('beforexrselect', e => e.preventDefault()));
+const tombol = document.querySelectorAll('#ui button');
+tombol.forEach(b => {
+  b.addEventListener('click', () => {
+    terpilih = b.dataset.jenis;
+    tombol.forEach(t => t.classList.toggle('aktif', t === b));
+  });
+  b.addEventListener('beforexrselect', e => e.preventDefault());
+});
 
 // Event select
 const objek = [];
@@ -102,6 +107,7 @@ controller.addEventListener('select', () => {
   f.position.setFromMatrixPosition(reticle.matrix);
   scene.add(f);
   objek.push(f);
+  status.textContent = 'Versi 3 | Objek: ' + objek.length;
 });
 scene.add(controller);
 
@@ -134,11 +140,6 @@ renderer.setAnimationLoop((waktu, frame) => {
   }
   renderer.render(scene, camera);
 });
-</script>
-<script>
-  addEventListener('unhandledrejection', e => {
-    alert('AR gagal: ' + e.reason.name + ' - ' + e.reason.message);
-  });
 </script>
 </body>
 </html>
