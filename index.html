@@ -6,7 +6,7 @@
 <title>AR Penata Furnitur Mini</title>
 <style>
   body { margin: 0; overflow: hidden; background: #17302b; color: #fff; font-family: system-ui, sans-serif; }
-  #ui { position: fixed; bottom: 100px; width: 100%; display: flex; justify-content: center; gap: 8px; }
+  #ui { position: fixed; left: 0; bottom: 100px; width: 100%; display: flex; justify-content: center; gap: 8px; }
   #ui button { padding: 16px 24px; font-size: 18px; border-radius: 12px; border: 2px solid #fff; background: #000a; color: #fff; }
   #ui button.aktif { background: #39ff14; color: #000; }
 </style>
@@ -18,9 +18,11 @@
 </script>
 </head>
 <body>
-<div id="ui">
-  <button class="aktif" data-jenis="meja">Meja</button>
-  <button data-jenis="kursi">Kursi</button>
+<div id="overlay">
+  <div id="ui">
+    <button class="aktif" data-jenis="meja">Meja</button>
+    <button data-jenis="kursi">Kursi</button>
+  </div>
 </div>
 
 <script type="module">
@@ -40,7 +42,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 3));
 document.body.appendChild(ARButton.createButton(renderer, {
   requiredFeatures: ['hit-test'],
   optionalFeatures: ['dom-overlay'],
-  domOverlay: { root: ui }
+  domOverlay: { root: document.getElementById('overlay') }
 }));
 
 // Reticle hijau
@@ -88,7 +90,8 @@ tombol.forEach(b => b.addEventListener('click', () => {
   terpilih = b.dataset.jenis;
   tombol.forEach(t => t.classList.toggle('aktif', t === b));
 }));
-ui.addEventListener('beforexrselect', e => e.preventDefault());
+ui.querySelectorAll('button').forEach(b =>
+  b.addEventListener('beforexrselect', e => e.preventDefault()));
 
 // Event select
 const objek = [];
