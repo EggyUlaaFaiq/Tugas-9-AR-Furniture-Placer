@@ -2,265 +2,139 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AR Penata Furnitur Mini</title>
 <style>
   body { margin: 0; overflow: hidden; background: #17302b; color: #fff; font-family: system-ui, sans-serif; }
-  #intro { position: fixed; top: 30%; width: 100%; text-align: center; padding: 0 24px; box-sizing: border-box; }
-  #overlay { position: fixed; inset: 0; pointer-events: none; display: none; }
-  #status { margin: calc(16px + env(safe-area-inset-top)) auto 0; width: max-content; max-width: 90%;
-            padding: 8px 14px; border-radius: 8px; background: rgba(0,0,0,.6); font-size: 14px; }
-  #toolbar { position: absolute; bottom: calc(96px + env(safe-area-inset-bottom)); width: 100%;
-             display: flex; justify-content: center; gap: 8px; }
-  button.item { pointer-events: auto; padding: 14px 20px; font-size: 16px; border-radius: 12px;
-                border: 2px solid #fff; background: rgba(0,0,0,.6); color: #fff; }
-  button.item[aria-pressed="true"] { background: #39ff14; border-color: #39ff14; color: #000; font-weight: 700; }
-  #ARButton { width: 220px !important; left: calc(50% - 110px) !important; padding: 18px !important; font-size: 18px !important; }
+  #ui { position: fixed; bottom: 100px; width: 100%; display: flex; justify-content: center; gap: 8px; }
+  #ui button { padding: 16px 24px; font-size: 18px; border-radius: 12px; border: 2px solid #fff; background: #000a; color: #fff; }
+  #ui button.aktif { background: #39ff14; color: #000; }
 </style>
 <script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-  }
-}
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
 </script>
 </head>
 <body>
-<div id="intro">
-  <h2>AR Penata Furnitur Mini</h2>
-  <p>Buka di Chrome pada HP Android yang mendukung ARCore, lalu tekan “Start AR”.</p>
-</div>
-
-<div id="overlay">
-  <div id="status">Arahkan kamera ke lantai</div>
-  <div id="toolbar">
-    <button class="item" data-type="meja" aria-pressed="true">Meja</button>
-    <button class="item" data-type="kursi" aria-pressed="false">Kursi</button>
-    <button class="item" id="clear">Hapus semua</button>
-  </div>
+<div id="ui">
+  <button class="aktif" data-jenis="meja">Meja</button>
+  <button data-jenis="kursi">Kursi</button>
 </div>
 
 <script type="module">
 import * as THREE from 'three';
 import { ARButton } from 'three/addons/webxr/ARButton.js';
 
-const overlay = document.getElementById('overlay');
-const statusEl = document.getElementById('status');
-const intro = document.getElementById('intro');
-
+const ui = document.getElementById('ui');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 20);
-
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(devicePixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-sun.position.set(1, 3, 2);
-scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 3));
 
 document.body.appendChild(ARButton.createButton(renderer, {
   requiredFeatures: ['hit-test'],
   optionalFeatures: ['dom-overlay'],
-  domOverlay: { root: overlay }
+  domOverlay: { root: ui }
 }));
 
-// Reticle cincin hijau
+// Reticle hijau
 const reticle = new THREE.Mesh(
   new THREE.RingGeometry(0.07, 0.09, 40).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide })
+  new THREE.MeshBasicMaterial({ color: 0x39ff14 })
 );
+reticle.matrixAutoUpdate = false;
 reticle.visible = false;
 scene.add(reticle);
 
 // Furnitur
-function box(w, h, d, x, y, z, material) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.position.set(x, y, z);
-  return mesh;
+function bagian(geo, mat, x, y, z, grup) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  grup.add(m);
 }
 
-function cylinder(r, h, x, y, z, material) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), material);
-  mesh.position.set(x, y, z);
-  return mesh;
-}
-
-function createMeja() {
-  const group = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0xa0612f });
-  group.add(cylinder(0.15, 0.025, 0, 0.19, 0, wood));    // daun meja
-  group.add(cylinder(0.025, 0.165, 0, 0.095, 0, wood));  // tiang
-  group.add(cylinder(0.08, 0.015, 0, 0.0075, 0, wood));  // alas
-  return group;
-}
-
-function createKursi() {
-  const group = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: 0x2f6fb0 });
-  group.add(box(0.14, 0.02, 0.14, 0, 0.11, 0, paint));      // dudukan
-  group.add(box(0.14, 0.14, 0.02, 0, 0.19, -0.06, paint));  // sandaran
-  for (const x of [-0.055, 0.055]) {
-    for (const z of [-0.055, 0.055]) {
-      group.add(cylinder(0.009, 0.1, x, 0.05, z, paint));   // 4 kaki
-    }
-  }
-  return group;
-}
-
-const factories = { meja: createMeja, kursi: createKursi };
-let selected = 'meja';
-const placed = [];
-const spawning = [];
-
-// UI
-document.querySelectorAll('[data-type]').forEach(button => {
-  button.addEventListener('click', () => {
-    selected = button.dataset.type;
-    document.querySelectorAll('[data-type]').forEach(b =>
-      b.setAttribute('aria-pressed', String(b === button)));
+function buatFurnitur(jenis) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({
+    color: jenis === 'meja' ? 0xa0612f : 0x2f6fb0,
+    transparent: true, opacity: 0
   });
-});
-
-function clearAll() {
-  for (const object of placed) {
-    scene.remove(object);
-    object.traverse(child => {
-      if (child.isMesh) { child.geometry.dispose(); child.material.dispose(); }
-    });
+  if (jenis === 'meja') {
+    bagian(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 32), mat, 0, 0.19, 0, g);
+    bagian(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 16), mat, 0, 0.09, 0, g);
+    bagian(new THREE.CylinderGeometry(0.08, 0.08, 0.015, 32), mat, 0, 0.008, 0, g);
+  } else {
+    bagian(new THREE.BoxGeometry(0.14, 0.02, 0.14), mat, 0, 0.11, 0, g);
+    bagian(new THREE.BoxGeometry(0.14, 0.14, 0.02), mat, 0, 0.19, -0.06, g);
+    for (const x of [-0.055, 0.055])
+      for (const z of [-0.055, 0.055])
+        bagian(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 12), mat, x, 0.05, z, g);
   }
-  placed.length = 0;
-  spawning.length = 0;
-}
-document.getElementById('clear').addEventListener('click', clearAll);
-
-// Cegah sentuhan pada tombol ikut menaruh furnitur
-document.getElementById('toolbar').addEventListener('beforexrselect', e => e.preventDefault());
-
-// Menaruh objek (event select)
-function onSelect() {
-  if (!reticle.visible) return;
-
-  const object = factories[selected]();
-  object.position.copy(reticle.position);
-
-  // Hadapkan furnitur ke arah pengguna
-  const cam = new THREE.Vector3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
-  object.rotation.y = Math.atan2(cam.x - object.position.x, cam.z - object.position.z);
-
-  // Kondisi awal animasi
-  object.scale.setScalar(0.001);
-  object.traverse(child => {
-    if (child.isMesh) { child.material.transparent = true; child.material.opacity = 0; }
-  });
-
-  scene.add(object);
-  placed.push(object);
-  spawning.push({ object, start: performance.now() });
+  g.userData = { mat, lahir: performance.now() };
+  g.scale.setScalar(0.001);
+  return g;
 }
 
+// Toggle jenis objek
+let terpilih = 'meja';
+const tombol = ui.querySelectorAll('button');
+tombol.forEach(b => b.addEventListener('click', () => {
+  terpilih = b.dataset.jenis;
+  tombol.forEach(t => t.classList.toggle('aktif', t === b));
+}));
+ui.addEventListener('beforexrselect', e => e.preventDefault());
+
+// Event select
+const objek = [];
 const controller = renderer.xr.getController(0);
-controller.addEventListener('select', onSelect);
+controller.addEventListener('select', () => {
+  if (!reticle.visible) return;
+  const f = buatFurnitur(terpilih);
+  f.position.setFromMatrixPosition(reticle.matrix);
+  scene.add(f);
+  objek.push(f);
+});
 scene.add(controller);
 
-// Sesi AR dan hit-test
-let hitTestSource = null;
-
+// Hit-test
+let sumber = null;
 renderer.xr.addEventListener('sessionstart', async () => {
-  overlay.style.display = 'block';
-  intro.style.display = 'none';
-  const session = renderer.xr.getSession();
-  const viewerSpace = await session.requestReferenceSpace('viewer');
-  hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+  const sesi = renderer.xr.getSession();
+  const viewer = await sesi.requestReferenceSpace('viewer');
+  sumber = await sesi.requestHitTestSource({ space: viewer });
 });
-
 renderer.xr.addEventListener('sessionend', () => {
-  hitTestSource = null;
+  sumber = null;
   reticle.visible = false;
-  overlay.style.display = 'none';
-  intro.style.display = 'block';
-  clearAll();
 });
 
-const hitMatrix = new THREE.Matrix4();
-const targetPos = new THREE.Vector3();
-const targetQuat = new THREE.Quaternion();
-const scale = new THREE.Vector3();
-const normal = new THREE.Vector3();
-
-function updateReticle(frame) {
-  if (!frame || !hitTestSource) return;
-  const refSpace = renderer.xr.getReferenceSpace();
-  let found = false;
-
-  const hits = frame.getHitTestResults(hitTestSource);
-  if (hits.length > 0) {
-    const pose = hits[0].getPose(refSpace);
-    if (pose) {
-      hitMatrix.fromArray(pose.transform.matrix);
-
-      normal.setFromMatrixColumn(hitMatrix, 1);
-      if (normal.y > 0.9) {
-        hitMatrix.decompose(targetPos, targetQuat, scale);
-
-        if (!reticle.visible || reticle.position.distanceTo(targetPos) > 0.3) {
-          reticle.position.copy(targetPos);
-          reticle.quaternion.copy(targetQuat);
-        } else {
-          reticle.position.lerp(targetPos, 0.3);
-          reticle.quaternion.slerp(targetQuat, 0.3);
-        }
-        found = true;
-      }
+renderer.setAnimationLoop((waktu, frame) => {
+  if (frame && sumber) {
+    const hasil = frame.getHitTestResults(sumber);
+    reticle.visible = hasil.length > 0;
+    if (reticle.visible) {
+      const pose = hasil[0].getPose(renderer.xr.getReferenceSpace());
+      reticle.matrix.fromArray(pose.transform.matrix);
     }
   }
-
-  reticle.visible = found;
-  statusEl.textContent = found ? 'Ketuk layar untuk menaruh' : 'Arahkan kamera ke lantai';
-}
-
-// Animasi spawn: scale 0 → 1 + fade-in
-const DURATION = 600;
-
-function animateSpawn() {
-  const now = performance.now();
-  for (let i = spawning.length - 1; i >= 0; i--) {
-    const { object, start } = spawning[i];
-    const t = Math.min((now - start) / DURATION, 1);
-    const eased = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
-
-    object.scale.setScalar(Math.max(eased, 0.001));
-    object.traverse(child => {
-      if (!child.isMesh) return;
-      child.material.opacity = t;
-      if (t === 1) { child.material.transparent = false; child.material.needsUpdate = true; }
-    });
-
-    if (t === 1) spawning.splice(i, 1);
+  // Animasi scale 0 → 1 dan fade-in
+  for (const f of objek) {
+    const t = Math.min((performance.now() - f.userData.lahir) / 600, 1);
+    f.scale.setScalar(Math.max(t, 0.001));
+    f.userData.mat.opacity = t;
   }
-}
-
-renderer.setAnimationLoop((time, frame) => {
-  updateReticle(frame);
-  animateSpawn();
   renderer.render(scene, camera);
-});
-
-addEventListener('resize', () => {
-  if (renderer.xr.isPresenting) return;
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
 });
 </script>
 <script>
   addEventListener('unhandledrejection', e => {
-    const r = e.reason || {};
-    alert('AR gagal: ' + r.name + ' - ' + r.message);
+    alert('AR gagal: ' + e.reason.name + ' - ' + e.reason.message);
   });
 </script>
 </body>
